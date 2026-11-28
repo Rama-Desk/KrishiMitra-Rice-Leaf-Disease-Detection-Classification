@@ -407,62 +407,115 @@ def render_detection():
     st.markdown('<div class="section-eyebrow">Image analysis</div>', unsafe_allow_html=True)
     st.title("Detect Rice Leaf Disease")
     st.write(
-        "Provide a clear, well-lit image of one rice leaf. You can upload a saved "
-        "photo or capture a new photo using your camera."
+        "Choose one of the two methods below: browse an existing photo from your device "
+        "or capture a new photo directly with your camera."
     )
 
-    upload_tab, camera_tab = st.tabs(["📁  Upload Photo", "📸  Live Camera Capture"])
+    browse_col, camera_col = st.columns(2, gap="large")
 
-    with upload_tab:
-        st.markdown("#### Upload an image from your device")
+    with browse_col:
+        st.markdown(
+            """
+            <div class="feature-card">
+              <div class="feature-icon">📁</div>
+              <h4>Browse Photo</h4>
+              <p>Select an existing rice leaf image from your phone, computer or files.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         uploaded_file = st.file_uploader(
-            "Choose a rice leaf photo",
+            "Browse and select a photo",
             type=["jpg", "jpeg", "png", "webp"],
             key="km_upload",
-            help="Supported formats: JPG, JPEG, PNG and WEBP.",
+            help="Choose a clear image of one rice leaf.",
         )
         if uploaded_file is not None:
             try:
-                image = Image.open(uploaded_file).convert("RGB")
-                image_column, detail_column = st.columns([1.15, 0.85])
-                with image_column:
-                    st.image(image, caption="Selected rice leaf photo", use_container_width=True)
-                with detail_column:
-                    st.markdown("#### Image details")
-                    st.write(f"**Dimensions:** {image.width} × {image.height}")
-                    st.write(f"**Format:** {uploaded_file.type or 'Image'}")
-                    st.write("**Input:** Uploaded photo")
-                    if st.button("Analyze uploaded photo", type="primary", key="km_analyze_upload"):
-                        render_results(image)
+                uploaded_image = Image.open(uploaded_file).convert("RGB")
+                st.image(
+                    uploaded_image,
+                    caption="Selected photo",
+                    use_container_width=True,
+                )
+                st.caption(
+                    f"Image size: {uploaded_image.width} × {uploaded_image.height} pixels"
+                )
+                if st.button(
+                    "Analyze browsed photo",
+                    type="primary",
+                    use_container_width=True,
+                    key="km_analyze_upload",
+                ):
+                    render_results(uploaded_image)
             except Exception as error:
-                st.error(f"Could not open the uploaded image: {error}")
+                st.error(f"Could not open the selected photo: {error}")
         else:
-            st.info("Select a photo to preview it before analysis.")
+            st.info("No photo selected yet.")
 
-    with camera_tab:
-        st.markdown("#### Take a photo using your device camera")
-        st.info(
-            "On first use, your browser may ask for camera permission. Choose Allow. "
-            "Position one rice leaf clearly in the camera frame and capture the photo."
+    with camera_col:
+        st.markdown(
+            """
+            <div class="feature-card">
+              <div class="feature-icon">📸</div>
+              <h4>Live Photo Capture</h4>
+              <p>Open your device camera and take a new rice leaf photo.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        camera_image = st.camera_input(
-            "Camera preview and capture",
-            key="km_camera_capture",
+        st.caption(
+            "The camera stays off until you choose to open it. Click the button below "
+            "when you are ready. Your browser may then ask for camera permission."
         )
-        if camera_image is not None:
-            try:
-                image = Image.open(camera_image).convert("RGB")
-                left, right = st.columns([1.15, 0.85])
-                with left:
-                    st.image(image, caption="Captured rice leaf photo", use_container_width=True)
-                with right:
-                    st.markdown("#### Captured image details")
-                    st.write(f"**Dimensions:** {image.width} × {image.height}")
-                    st.write("**Input:** Device camera")
-                    if st.button("Analyze captured photo", type="primary", key="km_analyze_camera"):
-                        render_results(image)
-            except Exception as error:
-                st.error(f"Could not process the captured photo: {error}")
+
+        if "km_camera_enabled" not in st.session_state:
+            st.session_state["km_camera_enabled"] = False
+
+        if not st.session_state["km_camera_enabled"]:
+            if st.button(
+                "📷 Open Camera",
+                type="primary",
+                use_container_width=True,
+                key="km_open_camera",
+            ):
+                st.session_state["km_camera_enabled"] = True
+                st.rerun()
+            st.info("Camera is currently closed. Browse Photo works independently.")
+        else:
+            if st.button(
+                "Close Camera",
+                use_container_width=True,
+                key="km_close_camera",
+            ):
+                st.session_state["km_camera_enabled"] = False
+                st.session_state.pop("km_camera_capture", None)
+                st.rerun()
+
+            camera_photo = st.camera_input(
+                "Take a rice leaf photo",
+                key="km_camera_capture",
+            )
+            if camera_photo is not None:
+                try:
+                    camera_image = Image.open(camera_photo).convert("RGB")
+                    st.image(
+                        camera_image,
+                        caption="Captured photo",
+                        use_container_width=True,
+                    )
+                    st.caption(
+                        f"Image size: {camera_image.width} × {camera_image.height} pixels"
+                    )
+                    if st.button(
+                        "Analyze captured photo",
+                        type="primary",
+                        use_container_width=True,
+                        key="km_analyze_camera",
+                    ):
+                        render_results(camera_image)
+                except Exception as error:
+                    st.error(f"Could not process the captured photo: {error}")
 
 
 def render_disease_guide():
