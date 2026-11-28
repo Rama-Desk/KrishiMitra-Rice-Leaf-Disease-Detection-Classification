@@ -1,0 +1,6 @@
+streamlit==1.45.1
+torch==2.7.0
+torchvision==0.22.0
+Pillow==11.2.1
+numpy==2.2.5
+grad-cam==1.5.5
