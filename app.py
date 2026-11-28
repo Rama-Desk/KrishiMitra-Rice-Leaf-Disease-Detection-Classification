@@ -91,9 +91,9 @@ st.markdown(
         padding-top: 1.25rem;
         padding-bottom: 3rem;
     }
-    [data-testid="stSidebar"] {
-        background: #f0f6f1;
-        border-right: 1px solid #dce8df;
+    [data-testid="stSidebar"],
+    [data-testid="stSidebarCollapsedControl"] {
+        display: none !important;
     }
     .brand-row {
         display: flex;
@@ -580,39 +580,18 @@ def render_about():
 
 
 # --------------------------- Navigation and app shell ---------------------------
-with st.sidebar:
-    st.markdown(
-        """
-        <div class="brand-row">
-          <div class="brand-mark">🌾</div>
-          <div>
-            <div class="brand-name">KrishiMitra</div>
-            <div class="brand-sub">RICE LEAF HEALTH ASSISTANT</div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.divider()
-    st.markdown("**Application status**")
-    if MODEL_PATH.is_file():
-        st.success("Model checkpoint found", icon="✅")
-    else:
-        st.error("Model checkpoint missing", icon="⚠️")
-    st.caption(f"Compute device: {DEVICE}")
-    st.divider()
-    st.caption("Research prototype powered by FedRice-XAI.")
-
+# No sidebar: the complete experience stays in the main page area.
 st.markdown(
     """
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-      <div>
-        <div style="font-size:13px;color:#6a7b70;font-weight:700;letter-spacing:1px;">KRISHIMITRA</div>
-        <div style="font-size:25px;font-weight:800;color:#173d28;">Rice Health Assistant</div>
-      </div>
-      <div style="font-size:12px;color:#627568;background:#edf5ef;border:1px solid #dce8df;padding:8px 13px;border-radius:20px;">
-        AI-assisted screening
-      </div>
+    <div class="hero">
+      <div class="eyebrow">✳ AI-POWERED RICE HEALTH ASSISTANT</div>
+      <h1>Identify and Classify<br><span>Rice Leaf Diseases</span></h1>
+      <p>
+        Not sure what is affecting your rice crop? Choose a leaf photo from your
+        device or take a new one with your camera. KrishiMitra will analyse the
+        image and show the most likely result, along with a visual explanation.
+      </p>
+      <p><b>KrishiMitra</b> · Research-powered · Explainable · Farmer-focused</p>
     </div>
     """,
     unsafe_allow_html=True,
