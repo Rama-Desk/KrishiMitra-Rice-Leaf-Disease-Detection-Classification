@@ -158,6 +158,9 @@ if uploaded:
                 except Exception as e:
                     st.error(f"Model loading or inference failed: {e}")
 
+    except Exception as e:
+        st.error(f"Could not read or process the uploaded image: {e}")
+
 st.divider()
 st.header("🌾 10 Supported Classes")
 guide_cols=st.columns(5)
