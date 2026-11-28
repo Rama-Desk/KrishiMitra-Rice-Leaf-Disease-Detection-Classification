@@ -9,41 +9,28 @@ from torch import nn
 from torchvision import models, transforms
 
 # ------------------------------------------------------------
-# KrishiMitra - Streamlit application
+# KrishiMitra - interactive Streamlit research prototype
 # ------------------------------------------------------------
 st.set_page_config(
-    page_title="KrishiMitra | Rice Leaf Disease Detection",
+    page_title="KrishiMitra | Rice Leaf Health",
     page_icon="🌾",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 CLASS_NAMES = [
-    "bacterial_leaf_blight",
-    "bacterial_leaf_streak",
-    "bacterial_panicle_blight",
-    "blast",
-    "brown_spot",
-    "dead_heart",
-    "downy_mildew",
-    "hispa",
-    "normal",
-    "tungro",
+    "bacterial_leaf_blight", "bacterial_leaf_streak",
+    "bacterial_panicle_blight", "blast", "brown_spot",
+    "dead_heart", "downy_mildew", "hispa", "normal", "tungro",
 ]
-
 DISPLAY = {
     "bacterial_leaf_blight": "Bacterial Leaf Blight",
     "bacterial_leaf_streak": "Bacterial Leaf Streak",
     "bacterial_panicle_blight": "Bacterial Panicle Blight",
-    "blast": "Blast",
-    "brown_spot": "Brown Spot",
-    "dead_heart": "Dead Heart",
-    "downy_mildew": "Downy Mildew",
-    "hispa": "Hispa",
-    "normal": "Healthy / Normal",
-    "tungro": "Tungro",
+    "blast": "Blast", "brown_spot": "Brown Spot",
+    "dead_heart": "Dead Heart", "downy_mildew": "Downy Mildew",
+    "hispa": "Hispa", "normal": "Healthy / Normal", "tungro": "Tungro",
 }
-
 GUIDE = {
     "Bacterial Leaf Blight": "Yellowing and drying patterns may occur along leaf margins.",
     "Bacterial Leaf Streak": "Narrow streak-like lesions may appear on leaf blades.",
@@ -59,104 +46,92 @@ GUIDE = {
 
 MODEL_PATH = Path(os.getenv("MODEL_PATH", "models/centralized_dataset2_best.pth"))
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+TRANSFORM = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+])
 
-TRANSFORM = transforms.Compose(
-    [
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize(
-            [0.485, 0.456, 0.406],
-            [0.229, 0.224, 0.225],
-        ),
-    ]
-)
+st.markdown("""
+<style>
+.stApp {background:#f7faf7; color:#173b27;}
+.block-container {max-width:1200px; padding-top:1.1rem; padding-bottom:3rem;}
+header[data-testid="stHeader"] {background:rgba(247,250,247,.9);}
+.hero {
+  padding:2.3rem 2.1rem; border-radius:25px;
+  background:linear-gradient(115deg,#e8f5eb 0%,#f7fbf7 65%,#edf7ef 100%);
+  border:1px solid #d7e9da; margin-bottom:1.2rem;
+}
+.eyebrow {color:#287746;font-size:12px;font-weight:800;letter-spacing:2px;}
+.hero h1 {font-size:clamp(34px,4vw,54px);line-height:1.12;color:#143c25;margin:.55rem 0;}
+.hero h1 span {color:#27844b;}
+.hero p {color:#607568;font-size:16px;max-width:760px;}
+.feature {
+  padding:18px;border:1px solid #dfebe1;border-radius:17px;
+  background:#fff;min-height:122px;box-shadow:0 3px 12px rgba(25,70,40,.035);
+}
+.feature h4 {color:#19492d;margin:0 0 8px;font-size:16px;}
+.feature p {color:#718176;font-size:13px;margin:0;}
+div[data-testid="stFileUploader"], div[data-testid="stCameraInput"] {
+  background:#f5fbf6;border:1px dashed #9cc9a7;padding:13px;border-radius:15px;
+}
+div.stButton > button {
+  border-radius:12px; min-height:2.8rem; font-weight:650;
+  border:1px solid #cfe2d2;
+}
+div.stButton > button[kind="primary"] {
+  background:#237b45;border-color:#237b45;color:white;
+}
+div.stButton > button[kind="primary"]:hover {background:#195f35;border-color:#195f35;}
+div[role="radiogroup"] {
+  gap:8px; padding:8px; background:#edf5ef;
+  border:1px solid #dce9df; border-radius:16px;
+}
+div[role="radiogroup"] label {
+  background:transparent; border-radius:11px; padding:8px 15px;
+}
+div[role="radiogroup"] label:has(input:checked) {
+  background:#237b45; color:white;
+}
+div[role="radiogroup"] label:has(input:checked) p {color:white !important;}
+div[data-testid="stMetric"] {
+  background:#fff;border:1px solid #e0ebe2;border-radius:14px;padding:14px;
+}
+</style>
+""", unsafe_allow_html=True)
 
-st.markdown(
-    """
-    <style>
-    .stApp { background: #fbfdfb; color: #153322; }
-    .block-container { max-width: 1180px; padding-top: 1.4rem; padding-bottom: 3rem; }
-    .hero {
-        padding: 2.2rem 2rem; border-radius: 24px;
-        background: linear-gradient(115deg,#edf8ef,#f9fcf8);
-        border: 1px solid #dcefe1; margin-bottom: 1.2rem;
-    }
-    .eyebrow { color:#237344; font-size:12px; font-weight:800; letter-spacing:2px; }
-    .hero h1 { font-size:clamp(32px,4vw,52px); line-height:1.12; color:#123d25; margin:.5rem 0; }
-    .hero h1 span { color:#21834a; }
-    .hero p { color:#63766a; font-size:16px; }
-    .feature {
-        padding:17px; border:1px solid #e2ece4; border-radius:15px;
-        background:white; min-height:118px; margin-bottom: .5rem;
-    }
-    .feature h4 { color:#17472a; margin:0 0 8px; font-size:16px; }
-    .feature p { color:#718074; font-size:13px; margin:0; }
-    div[data-testid="stFileUploader"] {
-        background:#f7fcf8; border:1px dashed #9ac9a5;
-        padding:14px; border-radius:14px;
-    }
-    .result {
-        background:#f1f9f3; padding:18px; border-radius:14px;
-        border:1px solid #dcefe1;
-    }
-    div.stButton > button[kind="primary"] {
-        background:#21834a; border-color:#21834a; color:white;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
-
-@st.cache_resource(show_spinner="Loading the trained MobileNetV3 model...")
+@st.cache_resource(show_spinner="Loading trained MobileNetV3 model...")
 def load_model(path_str: str, modified_time: float):
     model = models.mobilenet_v3_small(weights=None)
     model.classifier[3] = nn.Linear(model.classifier[3].in_features, 10)
-
-    checkpoint = torch.load(
-        path_str,
-        map_location=DEVICE,
-        weights_only=False,
-    )
+    checkpoint = torch.load(path_str, map_location=DEVICE, weights_only=False)
     if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
         checkpoint = checkpoint["state_dict"]
     if isinstance(checkpoint, dict):
-        checkpoint = {
-            key.removeprefix("module."): value
-            for key, value in checkpoint.items()
-        }
-
+        checkpoint = {k.removeprefix("module."): v for k, v in checkpoint.items()}
     model.load_state_dict(checkpoint, strict=True)
-    model.to(DEVICE)
-    model.eval()
+    model.to(DEVICE).eval()
     return model
 
 
-def run_prediction(image: Image.Image, model):
+def predict(image: Image.Image, model):
     tensor = TRANSFORM(image.convert("RGB")).unsqueeze(0).to(DEVICE)
     with torch.no_grad():
         logits = model(tensor)
         probabilities = torch.softmax(logits, dim=1)[0]
         values, indices = torch.topk(probabilities, 5)
-        entropy = -(
-            probabilities * torch.log(probabilities.clamp_min(1e-10))
-        ).sum()
-
-    top_five = [
-        (CLASS_NAMES[int(index)], float(value))
-        for value, index in zip(values, indices)
-    ]
+        entropy = -(probabilities * torch.log(probabilities.clamp_min(1e-10))).sum()
+    top_five = [(CLASS_NAMES[int(i)], float(v)) for v, i in zip(values, indices)]
     return tensor, probabilities, int(indices[0]), float(entropy), top_five
 
 
-def make_gradcam(model, tensor, target_index):
+def gradcam_overlay(model, tensor, image, target_index):
     from pytorch_grad_cam import GradCAM
     from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
+    from pytorch_grad_cam.utils.image import show_cam_on_image
 
-    cam = GradCAM(
-        model=model,
-        target_layers=[model.features[-1]],
-    )
+    cam = GradCAM(model=model, target_layers=[model.features[-1]])
     try:
         grayscale = cam(
             input_tensor=tensor,
@@ -164,237 +139,228 @@ def make_gradcam(model, tensor, target_index):
         )[0]
     finally:
         cam.activations_and_grads.release()
-    return grayscale
+    rgb = np.asarray(image.resize((224, 224))).astype(np.float32) / 255.0
+    return show_cam_on_image(rgb, grayscale, use_rgb=True)
 
 
 def show_home():
-    st.markdown(
-        """
-        <div class="hero">
-            <div class="eyebrow">AI-POWERED RICE HEALTH ASSISTANT</div>
-            <h1>Identify and Classify<br><span>Rice Leaf Diseases</span></h1>
-            <p>Upload a rice leaf image to receive an AI-assisted classification,
-            prediction confidence and a visual explanation.</p>
-            <p><b>KrishiMitra</b> · Research-powered · Explainable · Farmer-focused</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.markdown("""
+    <div class="hero">
+      <div class="eyebrow">AI-POWERED RICE HEALTH ASSISTANT</div>
+      <h1>Smarter Rice Care,<br><span>Powered by AI</span></h1>
+      <p>Screen rice leaf images with an explainable deep-learning model.
+      Upload a photo or capture one with your camera to get started.</p>
+      <p><b>KrishiMitra</b> · Research-powered · Explainable · Farmer-focused</p>
+    </div>
+    """, unsafe_allow_html=True)
 
     st.subheader("Welcome to KrishiMitra")
-    st.write(
-        "KrishiMitra is a research prototype that helps screen rice leaf images "
-        "for ten supported disease and healthy categories."
-    )
-
-    feature_columns = st.columns(4)
-    features = [
-        ("10-class detection", "Classifies supported rice leaf categories."),
-        ("MobileNetV3-Small", "Uses a lightweight deep-learning architecture."),
-        ("Grad-CAM explanation", "Highlights image regions that influence a prediction."),
-        ("Prediction indicators", "Displays confidence and predictive entropy."),
+    st.write("A farmer-oriented research prototype for screening ten rice leaf categories.")
+    cols = st.columns(4)
+    cards = [
+        ("🌿 Disease screening", "Classifies ten supported rice leaf categories."),
+        ("⚡ Lightweight model", "Uses MobileNetV3-Small for image classification."),
+        ("🔎 Visual explanation", "Grad-CAM highlights influential image regions."),
+        ("📊 Reliability indicators", "Shows confidence and predictive entropy."),
     ]
-    for column, (title, description) in zip(feature_columns, features):
-        with column:
+    for col, (heading, description) in zip(cols, cards):
+        with col:
             st.markdown(
-                f'<div class="feature"><h4>{title}</h4><p>{description}</p></div>',
+                f'<div class="feature"><h4>{heading}</h4><p>{description}</p></div>',
                 unsafe_allow_html=True,
             )
+    st.write("")
+    if st.button("📷 Start disease detection", type="primary", use_container_width=False):
+        st.session_state["main_navigation"] = "Detect Disease"
+        st.rerun()
 
-    st.info("Use the menu above to open Detect Disease, Disease Guide or About.")
 
-
-def show_detection():
-    st.header("🌿 Detect Rice Leaf Disease")
-    st.write(
-        "Upload a clear image of one rice leaf. For best results, use a well-lit "
-        "photo with the leaf clearly visible."
-    )
-    st.caption(f"Compute device: {DEVICE}")
-
-    uploaded_file = st.file_uploader(
-        "Select a rice leaf image",
-        type=["jpg", "jpeg", "png", "webp"],
-        key="rice_leaf_upload",
-    )
-
-    if uploaded_file is None:
-        st.info("Choose an image to begin. Supported formats: JPG, JPEG, PNG and WEBP.")
+def render_prediction(image: Image.Image):
+    if not MODEL_PATH.is_file():
+        st.error(
+            f"Model checkpoint not found: `{MODEL_PATH}`. "
+            "Check that models/centralized_dataset2_best.pth exists in your repository."
+        )
         return
 
     try:
-        image = Image.open(uploaded_file).convert("RGB")
-    except Exception as error:
-        st.error(f"The uploaded file could not be opened as an image: {error}")
-        return
+        model = load_model(str(MODEL_PATH), MODEL_PATH.stat().st_mtime)
+        with st.spinner("Analyzing the rice leaf image..."):
+            tensor, probs, pred_index, entropy, top_five = predict(image, model)
 
-    image_column, details_column = st.columns([1.15, 0.85])
-    with image_column:
-        st.image(image, caption="Uploaded rice leaf", use_container_width=True)
-    with details_column:
-        st.subheader("Image details")
-        st.write(f"**Dimensions:** {image.width} × {image.height}")
-        st.write(f"**Format:** {uploaded_file.type or 'Image'}")
-        st.write(f"**Model file:** `{MODEL_PATH.as_posix()}`")
+        pred_slug = CLASS_NAMES[pred_index]
+        confidence = float(probs[pred_index]) * 100
+        normalized_entropy = entropy / float(np.log(len(CLASS_NAMES)))
 
-    if st.button(
-        "🔍 Analyze Rice Leaf",
-        type="primary",
-        use_container_width=True,
-        key="analyze_rice_leaf",
-    ):
-        if not MODEL_PATH.is_file():
-            st.error(
-                f"Model checkpoint not found at `{MODEL_PATH}`. "
-                "Confirm that models/centralized_dataset2_best.pth is committed "
-                "to your GitHub repository."
-            )
-            return
+        st.success("Image analysis completed")
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Predicted category", DISPLAY[pred_slug])
+        m2.metric("Confidence", f"{confidence:.2f}%")
+        m3.metric("Normalized entropy", f"{normalized_entropy:.4f}")
 
+        st.subheader("Class probability analysis")
+        for slug, probability in sorted(
+            [(CLASS_NAMES[i], float(probs[i])) for i in range(10)],
+            key=lambda item: item[1], reverse=True
+        ):
+            st.write(f"**{DISPLAY[slug]}** — {probability * 100:.2f}%")
+            st.progress(probability)
+
+        with st.expander("View top five predictions"):
+            for slug, probability in top_five:
+                st.write(f"{DISPLAY[slug]}: {probability * 100:.2f}%")
+
+        st.subheader("Explainable AI — Grad-CAM")
         try:
-            model = load_model(str(MODEL_PATH), MODEL_PATH.stat().st_mtime)
-            with st.spinner("Analyzing the image..."):
-                tensor, probabilities, prediction_index, entropy, top_five = (
-                    run_prediction(image, model)
-                )
-
-            predicted_class = CLASS_NAMES[prediction_index]
-            confidence = float(probabilities[prediction_index]) * 100
-            normalized_entropy = entropy / float(np.log(len(CLASS_NAMES)))
-
-            st.success("Analysis completed")
-            metric_columns = st.columns(3)
-            metric_columns[0].metric(
-                "Predicted category", DISPLAY[predicted_class]
-            )
-            metric_columns[1].metric("Confidence", f"{confidence:.2f}%")
-            metric_columns[2].metric(
-                "Normalized entropy", f"{normalized_entropy:.4f}"
-            )
-
-            st.subheader("Class probability analysis")
-            for class_name, probability in sorted(
-                [
-                    (CLASS_NAMES[index], float(probabilities[index]))
-                    for index in range(len(CLASS_NAMES))
-                ],
-                key=lambda item: item[1],
-                reverse=True,
-            ):
-                st.write(f"**{DISPLAY[class_name]}** — {probability * 100:.2f}%")
-                st.progress(probability)
-
-            with st.expander("View top five predictions"):
-                for class_name, probability in top_five:
-                    st.write(f"{DISPLAY[class_name]}: {probability * 100:.2f}%")
-
-            st.subheader("Explainable AI — Grad-CAM")
-            try:
-                heatmap = make_gradcam(model, tensor, prediction_index)
-                from pytorch_grad_cam.utils.image import show_cam_on_image
-
-                resized_rgb = (
-                    np.asarray(image.resize((224, 224))).astype(np.float32) / 255.0
-                )
-                overlay = show_cam_on_image(
-                    resized_rgb,
-                    heatmap,
-                    use_rgb=True,
-                )
-                st.image(
-                    overlay,
-                    caption=f"Grad-CAM explanation for {DISPLAY[predicted_class]}",
-                    use_container_width=True,
-                )
-            except Exception as error:
-                st.warning(f"Grad-CAM could not be generated: {error}")
-
-            st.subheader("What this result means")
-            st.write(GUIDE[DISPLAY[predicted_class]])
-            st.warning(
-                "This is an AI-assisted research screening result, not a confirmed "
-                "agricultural diagnosis. Image predictions can be wrong. Verify "
-                "symptoms with a qualified local agricultural expert before making "
-                "crop-treatment decisions."
-            )
-
+            overlay = gradcam_overlay(model, tensor, image, pred_index)
+            st.image(overlay, caption=f"Grad-CAM for {DISPLAY[pred_slug]}", use_container_width=True)
         except Exception as error:
-            st.error(f"Model loading or prediction failed: {error}")
+            st.warning(f"Grad-CAM could not be generated: {error}")
+
+        st.subheader("About the predicted category")
+        st.write(GUIDE[DISPLAY[pred_slug]])
+        st.warning(
+            "This is an AI-assisted research screening result, not a confirmed diagnosis. "
+            "Predictions may be wrong. Verify symptoms with a qualified agricultural "
+            "expert before making crop-treatment decisions."
+        )
+    except Exception as error:
+        st.error(f"Model loading or prediction failed: {error}")
 
 
-def show_disease_guide():
+def show_detection():
+    st.header("📷 Detect Rice Leaf Disease")
+    st.write("Choose how you want to provide the rice leaf image.")
+
+    upload_tab, camera_tab = st.tabs(["📁 Upload a photo", "📸 Capture with camera"])
+
+    with upload_tab:
+        st.subheader("Upload from your device")
+        uploaded = st.file_uploader(
+            "Choose a rice leaf image",
+            type=["jpg", "jpeg", "png", "webp"],
+            key="upload_rice_image",
+            help="Use a clear, well-lit image showing one rice leaf.",
+        )
+        if uploaded is not None:
+            try:
+                image = Image.open(uploaded).convert("RGB")
+                st.image(image, caption="Selected rice leaf image", use_container_width=True)
+                st.caption(f"Image dimensions: {image.width} × {image.height}")
+                if st.button("🔍 Analyze uploaded image", type="primary", key="analyze_upload"):
+                    render_prediction(image)
+            except Exception as error:
+                st.error(f"Could not read the uploaded image: {error}")
+
+    with camera_tab:
+        st.subheader("Capture a photo using your camera")
+        st.caption(
+            "Allow camera access when your browser asks. Position one rice leaf clearly "
+            "inside the camera view, then capture the photo."
+        )
+        camera_photo = st.camera_input(
+            "Open camera and capture rice leaf",
+            key="rice_leaf_camera",
+        )
+        if camera_photo is not None:
+            try:
+                image = Image.open(camera_photo).convert("RGB")
+                st.image(image, caption="Captured rice leaf image", use_container_width=True)
+                st.caption(f"Image dimensions: {image.width} × {image.height}")
+                if st.button("🔍 Analyze captured image", type="primary", key="analyze_camera"):
+                    render_prediction(image)
+            except Exception as error:
+                st.error(f"Could not process the camera image: {error}")
+
+
+def show_guide():
     st.header("🌾 Rice Disease Guide")
-    st.write(
-        "Select a category to view a short symptom description. These descriptions "
-        "are general guidance and are not a substitute for expert diagnosis."
-    )
-
-    selected_name = st.selectbox(
-        "Choose a disease or category",
-        list(DISPLAY.values()),
-        key="disease_guide_select",
-    )
-    st.subheader(selected_name)
-    st.write(GUIDE[selected_name])
-
+    st.write("Choose a category to view its general symptom description.")
+    selected = st.selectbox("Select disease or category", list(DISPLAY.values()))
+    st.markdown(f"### {selected}")
+    st.write(GUIDE[selected])
     st.divider()
-    st.subheader("All supported categories")
-    guide_columns = st.columns(2)
-    for index, (slug, name) in enumerate(DISPLAY.items()):
-        with guide_columns[index % 2]:
+    st.subheader("All ten supported categories")
+    cols = st.columns(2)
+    for index, (_, name) in enumerate(DISPLAY.items()):
+        with cols[index % 2]:
             with st.container(border=True):
                 st.markdown(f"**{name}**")
-                st.write(GUIDE[name])
+                st.caption(GUIDE[name])
 
 
 def show_about():
-    st.header("About KrishiMitra")
+    st.header("ℹ️ About KrishiMitra")
     st.write(
         "KrishiMitra presents the FedRice-XAI research workflow through a "
-        "farmer-oriented interface. The classification model uses MobileNetV3-Small "
-        "to analyze rice leaf images across ten supported classes."
+        "farmer-oriented interface. The image classifier uses MobileNetV3-Small "
+        "to screen rice leaf images across ten supported classes."
     )
     st.subheader("Research components")
-    st.markdown(
-        """
-        - **Image classification:** MobileNetV3-Small.
-        - **Federated learning research:** FedAvg and FedProx under IID and Non-IID settings.
-        - **Personalization research:** client-specific model experiments.
-        - **Explainability:** Grad-CAM visual explanations.
-        - **Uncertainty analysis:** predictive entropy.
-        """
-    )
+    st.markdown("""
+    - **Image classification:** MobileNetV3-Small.
+    - **Federated learning experiments:** FedAvg and FedProx under IID and Non-IID settings.
+    - **Personalization research:** client-specific model experiments.
+    - **Explainability:** Grad-CAM visual explanations.
+    - **Uncertainty analysis:** predictive entropy.
+    """)
     st.warning(
-        "This deployment currently runs the centralized ten-class checkpoint. "
-        "The FedAvg, FedProx and personalized federated-learning experiments are "
-        "research results; a live federated client/server network is not included."
+        "This deployment runs the centralized ten-class checkpoint. The federated "
+        "experiments are research results; a live federated client/server network "
+        "is not included in this application."
     )
-    st.caption("KrishiMitra · FedRice-XAI research prototype")
 
 
-# Functional navigation: each radio option is clickable and switches page content.
-st.markdown("### 🌾 KrishiMitra")
-selected_page = st.radio(
-    "Main menu",
-    ["Home", "Detect Disease", "Disease Guide", "About"],
+# Sidebar navigation and prominent interactive navigation bar
+PAGES = ["Home", "Detect Disease", "Disease Guide", "About"]
+if "main_navigation" not in st.session_state:
+    st.session_state["main_navigation"] = "Home"
+
+with st.sidebar:
+    st.markdown("## 🌾 KrishiMitra")
+    st.caption("Rice leaf health assistant")
+    st.markdown("**Quick navigation**")
+    st.caption("Use the interactive menu at the top of the page to switch sections.")
+    st.divider()
+    st.caption("Model status")
+    st.write("🟢 Checkpoint found" if MODEL_PATH.is_file() else "🟠 Checkpoint not found")
+    st.caption(f"Device: {DEVICE}")
+
+st.markdown("""
+<div class="hero">
+  <div class="eyebrow">KRISHIMITRA • RICE HEALTH ASSISTANT</div>
+  <h1>Welcome to <span>KrishiMitra</span></h1>
+  <p>AI-assisted rice leaf disease screening and explainable predictions.</p>
+</div>
+""", unsafe_allow_html=True)
+
+page = st.radio(
+    "Main navigation",
+    PAGES,
     horizontal=True,
-    label_visibility="collapsed",
     key="main_navigation",
+    label_visibility="collapsed",
+    format_func=lambda p: {
+        "Home": "🏠 Home",
+        "Detect Disease": "📷 Detect Disease",
+        "Disease Guide": "🌿 Disease Guide",
+        "About": "ℹ️ About",
+    }[p],
 )
 
 st.divider()
 
-if selected_page == "Home":
+if page == "Home":
     show_home()
-elif selected_page == "Detect Disease":
+elif page == "Detect Disease":
     show_detection()
-elif selected_page == "Disease Guide":
-    show_disease_guide()
-elif selected_page == "About":
+elif page == "Disease Guide":
+    show_guide()
+else:
     show_about()
 
 st.divider()
 st.caption(
-    "KrishiMitra is a research prototype. Predictions should be verified by an "
-    "agricultural expert."
+    "KrishiMitra · FedRice-XAI research prototype · "
+    "AI predictions should be verified by an agricultural expert."
 )
